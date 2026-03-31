@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Enabled Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f0f8ff; }
+        .status { padding: 20px; margin: 10px 0; border-radius: 8px; font-size: 18px; font-weight: bold; }
+        .enabled { background: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
+        .disabled { background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 2px solid #bee5eb; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>🧪 JavaScript Enabled Test</h1>
+
+    <div id="js-status" class="status disabled">
+        JavaScript Status: Checking...
+    </div>
+
+    <div class="test-section">
+        <h2>Basic JavaScript Tests</h2>
+        <div id="basic-test">Testing basic JavaScript...</div>
+        <div id="dom-test">Testing DOM manipulation...</div>
+        <div id="event-test">Testing event handling...</div>
+    </div>
+
+    <div class="test-section">
+        <h2>Browser Information</h2>
+        <div id="browser-info">Loading browser info...</div>
+    </div>
+
+    <div class="test-section">
+        <h2>Next.js App Test</h2>
+        <p>If JavaScript is working, try accessing the Alpha app at: <a href="http://localhost:3000" target="_blank">http://localhost:3000</a></p>
+        <div id="nextjs-test">Testing Next.js app connectivity...</div>
+    </div>
+
+    <noscript>
+        <div class="status disabled">
+            🚫 JavaScript is DISABLED in your browser!
+        </div>
+        <div style="background: #fff3cd; color: #856404; padding: 15px; border: 1px solid #ffeaa7; border-radius: 5px; margin: 10px 0;">
+            <strong>Action Required:</strong> Please enable JavaScript in your browser settings and refresh this page.
+        </div>
+    </noscript>
+
+    <script>
+        // Test 1: Basic JavaScript execution
+        function updateStatus(elementId, status, message) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = message;
+                if (status === 'success') {
+                    element.style.color = '#28a745';
+                } else if (status === 'error') {
+                    element.style.color = '#dc3545';
+                } else {
+                    element.style.color = '#17a2b8';
+                }
+            }
+        }
+
+        // Update main status
+        const jsStatus = document.getElementById('js-status');
+        jsStatus.textContent = '✅ JavaScript is ENABLED and working!';
+        jsStatus.className = 'status enabled';
+
+        // Test 2: Basic JavaScript functionality
+        updateStatus('basic-test', 'success', '✅ Basic JavaScript working (variables, functions, etc.)');
+
+        // Test 3: DOM manipulation
+        setTimeout(() => {
+            const domTest = document.getElementById('dom-test');
+            domTest.innerHTML = '✅ DOM manipulation working (this text was added by JavaScript)';
+            domTest.style.color = '#28a745';
+        }, 100);
+
+        // Test 4: Event handling
+        setTimeout(() => {
+            const eventTest = document.getElementById('event-test');
+            eventTest.innerHTML = '✅ Event handling working (page loaded successfully)';
+            eventTest.style.color = '#28a745';
+        }, 200);
+
+        // Test 5: Browser info
+        setTimeout(() => {
+            const browserInfo = document.getElementById('browser-info');
+            const info = `
+                User Agent: ${navigator.userAgent}<br>
+                Platform: ${navigator.platform}<br>
+                Language: ${navigator.language}<br>
+                Cookies Enabled: ${navigator.cookieEnabled}<br>
+                Online: ${navigator.onLine}<br>
+                JavaScript Version: ${typeof window !== 'undefined' ? 'ES5+' : 'Unknown'}
+            `;
+            browserInfo.innerHTML = info;
+        }, 300);
+
+        // Test 6: Next.js app connectivity
+        setTimeout(async () => {
+            try {
+                const response = await fetch('http://localhost:3000', { method: 'HEAD' });
+                if (response.ok) {
+                    updateStatus('nextjs-test', 'success', '✅ Next.js app is running at localhost:3000');
+                } else {
+                    updateStatus('nextjs-test', 'error', '❌ Next.js app not responding');
+                }
+            } catch (error) {
+                updateStatus('nextjs-test', 'error', `❌ Cannot connect to Next.js app: ${error.message}`);
+            }
+        }, 500);
+
+        console.log('🧪 JavaScript Enabled Test - All systems go!');
+        console.log('🔍 Browser Info:', navigator.userAgent);
+        console.log('🌐 Online status:', navigator.onLine);
+    </script>
+</body>
+</html>

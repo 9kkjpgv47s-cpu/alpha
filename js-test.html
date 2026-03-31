@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test { margin: 10px 0; padding: 10px; border: 1px solid #ccc; }
+        .pass { background-color: #d4edda; border-color: #c3e6cb; }
+        .fail { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+    </style>
+</head>
+<body>
+    <h1>🔬 JavaScript Functionality Test</h1>
+    <p>This page tests if JavaScript is working in your browser.</p>
+
+    <div id="js-enabled" class="test info">JavaScript Status: <span id="js-status">Testing...</span></div>
+    <div id="react-test" class="test info">React Status: <span id="react-status">Testing...</span></div>
+    <div id="localstorage-test" class="test info">LocalStorage Status: <span id="localstorage-status">Testing...</span></div>
+    <div id="fetch-test" class="test info">Fetch API Status: <span id="fetch-status">Testing...</span></div>
+    <div id="alpha-test" class="test info">Alpha App Test: <span id="alpha-status">Testing...</span></div>
+
+    <div style="margin-top: 20px;">
+        <button onclick="runTests()">🔄 Run Tests Again</button>
+        <a href="http://localhost:3000" style="margin-left: 10px;">🏠 Go to Alpha App</a>
+    </div>
+
+    <script>
+        function updateStatus(elementId, status, message, isPass = null) {
+            const element = document.getElementById(elementId);
+            const statusElement = document.getElementById(elementId.replace('-test', '-status'));
+
+            if (isPass === true) {
+                element.className = 'test pass';
+                statusElement.textContent = '✅ PASS: ' + message;
+            } else if (isPass === false) {
+                element.className = 'test fail';
+                statusElement.textContent = '❌ FAIL: ' + message;
+            } else {
+                element.className = 'test info';
+                statusElement.textContent = status + ': ' + message;
+            }
+        }
+
+        function runTests() {
+            console.log('🧪 Running JavaScript tests...');
+
+            // Test 1: JavaScript enabled
+            updateStatus('js-enabled', 'Testing', 'JavaScript is enabled');
+            setTimeout(() => {
+                updateStatus('js-enabled', 'PASS', 'JavaScript is working', true);
+            }, 100);
+
+            // Test 2: React (should not be loaded on this page)
+            setTimeout(() => {
+                const reactLoaded = typeof React !== 'undefined';
+                updateStatus('react-test', reactLoaded ? 'PASS' : 'INFO',
+                    reactLoaded ? 'React is loaded' : 'React not loaded (expected on this page)',
+                    reactLoaded ? true : null);
+            }, 200);
+
+            // Test 3: LocalStorage
+            setTimeout(() => {
+                try {
+                    localStorage.setItem('test', 'value');
+                    const retrieved = localStorage.getItem('test');
+                    localStorage.removeItem('test');
+                    const works = retrieved === 'value';
+                    updateStatus('localstorage-test', works ? 'PASS' : 'FAIL',
+                        works ? 'LocalStorage works' : 'LocalStorage failed',
+                        works);
+                } catch (e) {
+                    updateStatus('localstorage-test', 'FAIL', 'LocalStorage error: ' + e.message, false);
+                }
+            }, 300);
+
+            // Test 4: Fetch API
+            setTimeout(() => {
+                if (typeof fetch === 'undefined') {
+                    updateStatus('fetch-test', 'FAIL', 'Fetch API not available', false);
+                    return;
+                }
+
+                fetch('http://localhost:3000', { method: 'HEAD' })
+                    .then(response => {
+                        const works = response.ok;
+                        updateStatus('fetch-test', works ? 'PASS' : 'FAIL',
+                            works ? 'Fetch works - server reachable' : 'Fetch failed - server not reachable',
+                            works);
+                    })
+                    .catch(error => {
+                        updateStatus('fetch-test', 'FAIL', 'Fetch error: ' + error.message, false);
+                    });
+            }, 400);
+
+            // Test 5: Alpha app accessibility
+            setTimeout(() => {
+                fetch('http://localhost:3000/_next/static/chunks/main-app.js', { method: 'HEAD' })
+                    .then(response => {
+                        const works = response.ok;
+                        updateStatus('alpha-test', works ? 'PASS' : 'FAIL',
+                            works ? 'Alpha JS files accessible' : 'Alpha JS files not accessible',
+                            works);
+                    })
+                    .catch(error => {
+                        updateStatus('alpha-test', 'FAIL', 'Cannot access Alpha JS: ' + error.message, false);
+                    });
+            }, 500);
+        }
+
+        // Auto-run tests when page loads
+        window.addEventListener('load', () => {
+            setTimeout(runTests, 500);
+        });
+
+        // Log to console for debugging
+        console.log('📋 JavaScript Test Page Loaded');
+        console.log('🔍 Browser Info:', navigator.userAgent);
+        console.log('🌐 Location:', window.location.href);
+    </script>
+</body>
+</html>

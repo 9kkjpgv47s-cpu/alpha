@@ -1,0 +1,9 @@
+# Cline (claude-dev) — project defaults
+
+## Autonomy
+- Implement end-to-end changes without asking for permission on routine refactors, lint fixes, and file edits.
+- Run read_lints / terminal checks after substantive edits.
+- Only pause when blocked on missing credentials, ambiguous product decisions, or destructive ops on production data.
+
+## Stack
+- Next.js 15, React 18, TypeScript, Tailwind v4, Zustand stores in `lib/store`.
