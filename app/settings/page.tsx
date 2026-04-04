@@ -27,15 +27,15 @@ export default function SettingsPage() {
   const [tempApiKey, setTempApiKey] = useState(apiKey || "");
 
   const handleSaveApiKey = () => {
-    console.log('Settings: Saving API key with length:', tempApiKey?.length || 0);
-    console.log('Settings: API key starts with:', tempApiKey?.substring(0, 10) + '...');
-    console.log('Settings: API key includes xai-:', tempApiKey?.startsWith('xai-'));
     setApiKey(tempApiKey);
-    console.log('Settings: API key saved, current apiKey state:', apiKey);
   };
 
   const handleClearData = async () => {
-    if (confirm("Are you sure you want to clear all chat data? This action cannot be undone.")) {
+    if (
+      confirm(
+        "Are you sure you want to clear all chat data? This action cannot be undone."
+      )
+    ) {
       await clearAllData();
     }
   };
@@ -165,7 +165,7 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <Label>Voice Input/Output</Label>
                   <p className="text-sm text-muted-foreground">
-                    Enable voice recording and text-to-speech
+                    Placeholder for future voice features (not wired yet)
                   </p>
                 </div>
                 <Switch checked={voiceEnabled} onCheckedChange={toggleVoice} />
@@ -175,9 +175,10 @@ export default function SettingsPage() {
 
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label>Auto-save Chats</Label>
+                  <Label>Save chats to this device</Label>
                   <p className="text-sm text-muted-foreground">
-                    Automatically save chat history locally
+                    When off, chats stay in memory until you refresh; nothing is
+                    written to the local database
                   </p>
                 </div>
                 <Switch checked={autoSave} onCheckedChange={toggleAutoSave} />

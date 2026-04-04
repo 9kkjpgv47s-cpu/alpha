@@ -1,12 +1,31 @@
 "use client";
 
-import { useState, useRef, FormEvent, useEffect, KeyboardEvent } from "react";
-import { useChatStore, useModelStore, useSettingsStore } from "@/lib/store";
+import {
+  useState,
+  useRef,
+  FormEvent,
+  useEffect,
+  KeyboardEvent,
+  useCallback,
+} from "react";
+import { newId, useChatStore, useModelStore, useSettingsStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { Paperclip, Image as ImageIcon, Loader2, ArrowUp } from "lucide-react";
+import {
+  Paperclip,
+  Image as ImageIcon,
+  Loader2,
+  ArrowUp,
+  Square,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  buildApiMessagesFromChat,
+  isStreamActive,
+  runAssistantStream,
+  stopActiveChatStream,
+} from "@/lib/chat-stream";
 
-const MAX_TEXTAREA = 200;
+const MAX_TEXTAREA = 220;
 
 type ChatInputProps = {
   disabled?: boolean;
@@ -15,14 +34,15 @@ type ChatInputProps = {
 
 export function ChatInput({ disabled = false, showHint = false }: ChatInputProps) {
   const [message, setMessage] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const { currentChatId, addMessage } = useChatStore();
+  const currentChatId = useChatStore((s) => s.currentChatId);
+  const addMessageWithId = useChatStore((s) => s.addMessageWithId);
   const { selectedModel } = useModelStore();
   const { apiKey } = useSettingsStore();
 
@@ -33,134 +53,101 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA)}px`;
   }, [message]);
 
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && isStreamActive()) {
+        e.preventDefault();
+        stopActiveChatStream();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const streamReply = useCallback(
+    async (chatId: string) => {
+      if (!apiKey) return;
+
+      const assistantId = newId();
+      addMessageWithId({
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        isStreaming: true,
+        model: selectedModel,
+      });
+
+      const fresh = useChatStore.getState().chats.find((c) => c.id === chatId);
+      if (!fresh) return;
+
+      const messagesForAPI = buildApiMessagesFromChat(
+        fresh.messages
+          .filter((m) => m.id !== assistantId)
+          .map((m) => ({
+            role: m.role,
+            content: m.content,
+            images: m.images,
+          }))
+      );
+
+      setBusy(true);
+      try {
+        await runAssistantStream({
+          chatId,
+          assistantMessageId: assistantId,
+          messagesForAPI,
+          model: selectedModel,
+          apiKey,
+        });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [addMessageWithId, apiKey, selectedModel]
+  );
+
   const sendMessage = async () => {
     if (
       disabled ||
       (!message.trim() && attachments.length === 0 && images.length === 0)
-    )
+    ) {
       return;
+    }
     if (!currentChatId || !apiKey) return;
 
-    const userMessage = {
-      role: "user" as const,
+    const names = attachments.map((f) => f.name);
+    const userId = newId();
+    addMessageWithId({
+      id: userId,
+      role: "user",
       content: message,
-      attachments: attachments.length > 0 ? attachments : undefined,
       images: images.length > 0 ? images : undefined,
-    };
-
-    addMessage(userMessage);
+      attachmentNames: names.length > 0 ? names : undefined,
+    });
 
     setMessage("");
     setAttachments([]);
     setImages([]);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
 
-    setIsLoading(true);
+    const cid = currentChatId;
+    await streamReply(cid);
+  };
 
-    try {
-      const currentChat = useChatStore.getState().chats.find((c) => c.id === currentChatId);
-      if (!currentChat) return;
-
-      const messagesForAPI = currentChat.messages.map((msg) => ({
-        role: msg.role,
-        content: msg.content,
-        images: msg.images,
-      }));
-
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: messagesForAPI,
-          model: selectedModel,
-          apiKey,
-        }),
-      });
-
-      if (!response.ok) throw new Error("Failed to send message");
-
-      const reader = response.body?.getReader();
-      if (!reader) return;
-
-      let assistantMessage = "";
-      const decoder = new TextDecoder();
-
-      addMessage({
-        role: "assistant",
-        content: "",
-        isStreaming: true,
-      });
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6);
-            if (data === "[DONE]") break;
-
-            try {
-              const parsed = JSON.parse(data);
-              if (parsed.content) {
-                assistantMessage += parsed.content;
-                const currentMessages =
-                  useChatStore.getState().chats.find((c) => c.id === currentChatId)?.messages || [];
-                const updatedMessages = currentMessages.map((msg, index) =>
-                  index === currentMessages.length - 1 && msg.isStreaming
-                    ? { ...msg, content: assistantMessage }
-                    : msg
-                );
-                useChatStore.setState((state) => ({
-                  chats: state.chats.map((chat) =>
-                    chat.id === currentChatId ? { ...chat, messages: updatedMessages } : chat
-                  ),
-                }));
-              }
-            } catch {
-              /* ignore partial JSON */
-            }
-          }
-        }
-      }
-
-      const finalMessages =
-        useChatStore.getState().chats.find((c) => c.id === currentChatId)?.messages || [];
-      const updated = finalMessages.map((msg, index) =>
-        index === finalMessages.length - 1 && msg.isStreaming
-          ? { ...msg, isStreaming: false }
-          : msg
-      );
-      useChatStore.setState((state) => ({
-        chats: state.chats.map((chat) =>
-          chat.id === currentChatId ? { ...chat, messages: updated } : chat
-        ),
-      }));
-    } catch (error) {
-      console.error("Error sending message:", error);
-      addMessage({
-        role: "assistant",
-        content: "Sorry — something went wrong sending that message. Check your API key in Settings.",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+  const handleStop = () => {
+    stopActiveChatStream();
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (isStreamActive()) return;
     void sendMessage();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      void sendMessage();
+      if (!isStreamActive()) void sendMessage();
     }
   };
 
@@ -184,10 +171,14 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
   };
 
   const blocked = disabled || !currentChatId || !apiKey;
+  const streaming = isStreamActive();
   const canSend =
     !blocked &&
-    !isLoading &&
-    (message.trim().length > 0 || attachments.length > 0 || images.length > 0);
+    !busy &&
+    !streaming &&
+    (message.trim().length > 0 ||
+      attachments.length > 0 ||
+      images.length > 0);
 
   return (
     <div className="space-y-2">
@@ -195,7 +186,7 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
         <p className="text-center text-[11px] text-muted-foreground">
           {!apiKey
             ? "Add your xAI API key in Settings to send messages."
-            : "Enter to send · Shift+Enter for new line"}
+            : "Enter to send · Shift+Enter for new line · Esc stops generation"}
         </p>
       )}
 
@@ -203,17 +194,22 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
         <div className="flex flex-wrap gap-1.5 px-1">
           {attachments.map((file, index) => (
             <span
-              key={`f-${index}`}
+              key={`f-${file.name}-${index}`}
               className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
             >
               {file.name}
             </span>
           ))}
-          {images.map((_, index) => (
+          {images.map((src, index) => (
             <span
-              key={`i-${index}`}
-              className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+              key={`i-${src.slice(0, 24)}-${index}`}
+              className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
             >
+              <span
+                className="h-5 w-5 rounded bg-cover bg-center ring-1 ring-border"
+                style={{ backgroundImage: `url(${src})` }}
+                aria-hidden
+              />
               Image {index + 1}
             </span>
           ))}
@@ -223,8 +219,8 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
       <form
         onSubmit={handleSubmit}
         className={cn(
-          "relative flex items-end gap-2 rounded-2xl border border-border bg-muted/40 p-2 pl-3 shadow-sm backdrop-blur-sm transition-[box-shadow,border-color]",
-          "focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/20",
+          "relative flex items-end gap-2 rounded-2xl border border-border/90 bg-muted/35 p-2 pl-3 shadow-sm backdrop-blur-sm transition-[box-shadow,border-color]",
+          "focus-within:border-primary/35 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]",
           blocked && "opacity-60 pointer-events-none"
         )}
       >
@@ -238,10 +234,10 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
               ? "Configure API key in Settings…"
               : "Message Grok…"
           }
-          disabled={Boolean(blocked) || isLoading}
+          disabled={Boolean(blocked) || busy || streaming}
           rows={1}
           className={cn(
-            "min-h-[44px] max-h-[200px] w-full resize-none bg-transparent py-2.5 pr-2 text-[15px] leading-relaxed",
+            "min-h-[44px] max-h-[220px] w-full resize-none bg-transparent py-2.5 pr-2 text-[15px] leading-relaxed",
             "text-foreground placeholder:text-muted-foreground outline-none ring-0",
             "disabled:cursor-not-allowed"
           )}
@@ -252,9 +248,9 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
             type="button"
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-xl text-muted-foreground"
+            className="h-9 w-9 rounded-xl text-muted-foreground hover:text-foreground"
             onClick={() => fileInputRef.current?.click()}
-            disabled={Boolean(blocked) || isLoading}
+            disabled={Boolean(blocked) || busy || streaming}
             aria-label="Attach file"
           >
             <Paperclip className="h-4 w-4" />
@@ -263,26 +259,39 @@ export function ChatInput({ disabled = false, showHint = false }: ChatInputProps
             type="button"
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-xl text-muted-foreground"
+            className="h-9 w-9 rounded-xl text-muted-foreground hover:text-foreground"
             onClick={() => imageInputRef.current?.click()}
-            disabled={Boolean(blocked) || isLoading}
+            disabled={Boolean(blocked) || busy || streaming}
             aria-label="Attach image"
           >
             <ImageIcon className="h-4 w-4" />
           </Button>
-          <Button
-            type="submit"
-            disabled={!canSend}
-            size="icon"
-            className="h-9 w-9 rounded-xl shrink-0"
-            aria-label="Send"
-          >
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ArrowUp className="h-4 w-4" />
-            )}
-          </Button>
+          {streaming ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              className="h-9 w-9 rounded-xl shrink-0 border border-border"
+              onClick={handleStop}
+              aria-label="Stop generation"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              disabled={!canSend}
+              size="icon"
+              className="h-9 w-9 rounded-xl shrink-0"
+              aria-label="Send"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowUp className="h-4 w-4" />
+              )}
+            </Button>
+          )}
         </div>
 
         <input

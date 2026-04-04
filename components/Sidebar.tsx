@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { useChatStore, useModelStore, useSettingsStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import { ModelSelector } from "@/components/ModelSelector";
 import {
   Plus,
@@ -14,7 +16,7 @@ import {
   Mic,
   MicOff,
   Zap,
-  MessageCircle,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,21 +25,35 @@ type SidebarProps = {
 };
 
 export function Sidebar({ onRequestCollapse }: SidebarProps) {
-  const { chats, currentChatId, createChat, selectChat, deleteChat } = useChatStore();
+  const { chats, currentChatId, createChat, selectChat, deleteChat } =
+    useChatStore();
   const { isMultiAgentMode, toggleMultiAgentMode } = useModelStore();
   const { voiceEnabled, toggleVoice } = useSettingsStore();
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return chats;
+    return chats.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) ||
+        c.messages.some((m) => m.content.toLowerCase().includes(q))
+    );
+  }, [chats, query]);
 
   return (
-    <div className="flex flex-col h-full bg-card text-card-foreground border-border">
-      <div className="p-3 border-b border-border space-y-3">
+    <div className="flex h-full flex-col border-border bg-card text-card-foreground">
+      <div className="space-y-3 border-b border-border p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Grok
             </p>
-            <h1 className="text-lg font-semibold tracking-tight truncate">Alpha</h1>
-            <p className="text-[11px] text-muted-foreground truncate">
-              xAI-powered chat
+            <h1 className="truncate text-lg font-semibold tracking-tight">
+              Alpha
+            </h1>
+            <p className="truncate text-[11px] text-muted-foreground">
+              Local-first AI chat
             </p>
           </div>
           <Button
@@ -53,25 +69,40 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
 
         <Button
           onClick={() => void createChat()}
-          className="w-full justify-center gap-2 rounded-xl h-10 font-medium shadow-sm"
+          className="h-10 w-full justify-center gap-2 rounded-xl font-medium shadow-sm"
           size="sm"
         >
           <Plus className="h-4 w-4" />
           New chat
         </Button>
+
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search chats…"
+            className="h-9 rounded-xl border-border/80 bg-background/80 pl-8 text-sm"
+            aria-label="Search conversations"
+          />
+        </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-2 py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 custom-scrollbar">
         <p className="px-2 pb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           Conversations
         </p>
         <div className="space-y-0.5">
           {chats.length === 0 ? (
-            <p className="px-2 py-6 text-sm text-muted-foreground text-center leading-relaxed">
+            <p className="px-2 py-6 text-center text-sm leading-relaxed text-muted-foreground">
               No chats yet. Create one to start.
             </p>
+          ) : filtered.length === 0 ? (
+            <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+              No matches for “{query.trim()}”.
+            </p>
           ) : (
-            chats.map((chat) => (
+            filtered.map((chat) => (
               <div
                 key={chat.id}
                 role="button"
@@ -84,23 +115,23 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
                   }
                 }}
                 className={cn(
-                  "group flex items-center gap-2 rounded-xl px-2 py-2 cursor-pointer transition-colors",
+                  "group flex cursor-pointer items-center gap-2 rounded-xl px-2 py-2 transition-colors",
                   currentChatId === chat.id
                     ? "bg-accent text-accent-foreground"
                     : "hover:bg-muted/80"
                 )}
               >
                 <MessageSquare className="h-4 w-4 shrink-0 opacity-70" />
-                <div className="flex-1 min-w-0 text-left">
-                  <p className="text-sm font-medium truncate">{chat.title}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="truncate text-sm font-medium">{chat.title}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
                     {chat.messages.length} messages
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                  className="h-7 w-7 shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     void deleteChat(chat.id);
@@ -115,9 +146,9 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
         </div>
       </div>
 
-      <div className="p-3 border-t border-border space-y-3 bg-muted/20">
+      <div className="space-y-3 border-t border-border bg-muted/15 p-3">
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground px-1">
+          <p className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Model
           </p>
           <ModelSelector className="w-full" />
@@ -127,9 +158,9 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
           <Button
             variant={isMultiAgentMode ? "default" : "outline"}
             size="sm"
-            className="rounded-lg h-8 gap-1.5 text-xs flex-1 min-w-[6.5rem]"
+            className="h-8 min-w-[6.5rem] flex-1 gap-1.5 rounded-lg text-xs"
             onClick={() => toggleMultiAgentMode()}
-            title="Experimental — API support varies"
+            title="Uses multi-agent Grok model when supported"
           >
             <Zap className="h-3.5 w-3.5" />
             Multi-agent
@@ -137,10 +168,10 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
           <Button
             variant={voiceEnabled ? "default" : "outline"}
             size="sm"
-            className="rounded-lg h-8 px-2"
+            className="h-8 rounded-lg px-2"
             onClick={() => toggleVoice()}
-            aria-label="Toggle voice"
-            title="Voice (UI only)"
+            aria-label="Voice preference"
+            title="Voice features coming soon"
           >
             {voiceEnabled ? (
               <Mic className="h-3.5 w-3.5" />
@@ -155,7 +186,7 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
         <Button
           variant="outline"
           size="sm"
-          className="w-full justify-start gap-2 rounded-xl h-9"
+          className="h-9 w-full justify-start gap-2 rounded-xl"
           asChild
         >
           <Link href="/settings">
@@ -164,11 +195,15 @@ export function Sidebar({ onRequestCollapse }: SidebarProps) {
           </Link>
         </Button>
 
-        <p className="text-[10px] text-muted-foreground leading-snug px-0.5 flex gap-1.5 items-start">
-          <MessageCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-70" />
-          <span>
-            Composer stays fixed at the bottom while you scroll messages — like chat apps you know.
-          </span>
+        <p className="px-0.5 text-[10px] leading-snug text-muted-foreground">
+          <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px]">
+            ⌘B
+          </kbd>{" "}
+          or{" "}
+          <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px]">
+            Ctrl+B
+          </kbd>{" "}
+          toggles this sidebar.
         </p>
       </div>
     </div>

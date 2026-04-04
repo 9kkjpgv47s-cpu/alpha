@@ -59,9 +59,7 @@ class XAIService {
 
   constructor(apiKey: string) {
     this.apiKey = apiKey;
-    this.isDemoMode = !apiKey || !apiKey.startsWith('xai-');
-    console.log('xAI Service created with API key starting with:', apiKey.substring(0, 10) + '...');
-    console.log('Demo mode:', this.isDemoMode);
+    this.isDemoMode = !apiKey || !apiKey.startsWith("xai-");
   }
 
   private async makeRequest(endpoint: string, body: any): Promise<any> {

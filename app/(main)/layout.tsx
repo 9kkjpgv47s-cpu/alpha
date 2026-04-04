@@ -17,6 +17,17 @@ export default function MainLayout({
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "b") {
+        e.preventDefault();
+        setSidebarOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!mounted) {
     return (
       <div className="flex h-dvh max-h-dvh bg-background overflow-hidden">
