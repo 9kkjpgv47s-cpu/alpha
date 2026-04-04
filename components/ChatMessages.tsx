@@ -6,9 +6,10 @@ import { MessageBubble } from "@/components/MessageBubble";
 
 interface ChatMessagesProps {
   messages: Message[];
+  chatId: string;
 }
 
-export function ChatMessages({ messages }: ChatMessagesProps) {
+export function ChatMessages({ messages, chatId }: ChatMessagesProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -38,7 +39,11 @@ export function ChatMessages({ messages }: ChatMessagesProps) {
         ) : (
           <div className="flex flex-col gap-6 sm:gap-8">
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                chatId={chatId}
+              />
             ))}
             <div ref={messagesEndRef} className="h-px w-full shrink-0" aria-hidden />
           </div>
